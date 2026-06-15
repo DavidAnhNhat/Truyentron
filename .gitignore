@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.venv/
+venv/
+ENV/
+env/
+
+# SQLite
+*.db
+novel_library.db
+
+# Node
+node_modules/
+dist/
+.env
+.DS_Store

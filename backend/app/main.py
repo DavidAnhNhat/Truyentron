@@ -1,0 +1,136 @@
+import asyncio
+import time
+from fastapi import BackgroundTasks, Body, Depends, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.orm import Session
+
+from . import crud, models, schemas
+from .database import Base, SessionLocal, engine
+from .routers import library, novels
+from .services.update_service import start_update_worker
+from .services.scraper_service import import_novel_metadata, download_chapter_content, select_scraper_for_url
+
+Base.metadata.create_all(bind=engine)
+
+app = FastAPI(title="Thư Viện Truyện Cá Nhân")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+@app.on_event("startup")
+async def startup_event():
+    asyncio.create_task(start_update_worker())
+
+app.include_router(novels.router, prefix="/api/novels", tags=["novels"])
+app.include_router(library.router, prefix="/api", tags=["library"])
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok", "message": "Backend is running"}
+
+@app.post("/api/import/test")
+def import_test():
+    """Test endpoint với mock data"""
+    from . import schemas
+    return schemas.NovelMeta(
+        title="Tôi Là Sự Sống Lại Của Thầy Thánh Cũ",
+        author="Bình Cư",
+        cover_url="https://image.truyen.gif.vn/covers/0/26/52/26520b26521f2d60aef6afa0b046e8e0_250x375.jpg",
+        description="Một cuộc sống mới bắt đầu với những mốc son đầy thú vị",
+        genres="Huyền huyễn, Xuyên không",
+        source_url="https://truyenfull.vn/test",
+        status="Hoàn thành",
+        chapters=[
+            schemas.ChapterMeta(title="Chương 1", url="https://test.com/ch1", number=1),
+            schemas.ChapterMeta(title="Chương 2", url="https://test.com/ch2", number=2),
+        ]
+    )
+
+@app.post("/api/import/", response_model=schemas.NovelMeta)
+def import_novel(request: dict):
+    url = request.get("url")
+    if not url:
+        raise HTTPException(status_code=400, detail="URL không được để trống")
+    try:
+        scraper = select_scraper_for_url(url)
+        if not scraper:
+            raise HTTPException(status_code=400, detail="Website chưa được hỗ trợ")
+        metadata = import_novel_metadata(scraper, url)
+        return metadata
+    except HTTPException:
+        raise
+    except Exception as e:
+        error_msg = str(e)
+        if "Failed to establish a new connection" in error_msg or "Connection refused" in error_msg:
+            raise HTTPException(status_code=503, detail=f"Không thể kết nối tới website: {error_msg[:100]}")
+        elif "Timeout" in error_msg:
+            raise HTTPException(status_code=504, detail="Hết thời chờ kết nối. Website có thể bị chậm.")
+        else:
+            raise HTTPException(status_code=500, detail=f"Lỗi: {error_msg[:200]}")
+
+@app.post("/api/novels/{novel_id}/download")
+def download_novel(novel_id: int, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+    novel = crud.get_novel(db, novel_id)
+    if not novel:
+        raise HTTPException(status_code=404, detail="Truyện không tồn tại")
+    background_tasks.add_task(download_novel_chapters, novel.id)
+    return {"detail": "Bắt đầu tải chương trong nền"}
+
+CHAPTER_DOWNLOAD_DELAY = 0.3  # giây nghỉ giữa các chương: lịch sự với nguồn, tránh bị rate-limit
+
+
+def download_novel_chapters(novel_id: int):
+    db = SessionLocal()
+    try:
+        novel = crud.get_novel(db, novel_id)
+        if not novel:
+            return
+        scraper = select_scraper_for_url(novel.source_url)
+        if not scraper:
+            return
+        metadata = import_novel_metadata(scraper, novel.source_url)
+        # Bỏ qua các chương đã có (resume được, bù được cả chương thiếu ở giữa) thay vì
+        # chỉ tải các chương > số lớn nhất.
+        existing = crud.get_existing_chapter_numbers(db, novel_id)
+        chapters_to_save = [c for c in metadata.chapters if c.number not in existing]
+        saved = 0
+        for chapter in chapters_to_save:
+            try:
+                content = download_chapter_content(scraper, chapter.url)
+                crud.create_chapter(
+                    db,
+                    schemas.ChapterCreate(
+                        novel_id=novel_id,
+                        title=chapter.title,
+                        url=chapter.url,
+                        number=chapter.number,
+                        content=content,
+                    ),
+                )
+                saved += 1
+            except Exception as exc:
+                # Một chương lỗi (timeout/404/parse) KHÔNG được làm dừng cả truyện.
+                # Lần download sau sẽ tự bù chương này vì nó vẫn chưa có trong DB.
+                db.rollback()
+                print(f"[download] novel={novel_id} chương {chapter.number} lỗi, bỏ qua: {exc}")
+                continue
+            time.sleep(CHAPTER_DOWNLOAD_DELAY)
+        print(f"[download] novel={novel_id} hoàn tất: lưu {saved}/{len(chapters_to_save)} chương mới")
+    finally:
+        db.close()
+
+@app.get("/", include_in_schema=False)
+def root():
+    return {"message": "Thư Viện Truyện Cá Nhân backend đang chạy"}
