@@ -4,13 +4,27 @@ from fastapi import BackgroundTasks, Body, Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
+import os
+
 from . import crud, models, schemas
-from .database import Base, SessionLocal, engine
+from .database import IS_SQLITE, Base, SessionLocal, active_backend, engine
 from .routers import library, novels
 from .services.update_service import start_update_worker
 from .services.scraper_service import import_novel_metadata, download_chapter_content, select_scraper_for_url
 
 Base.metadata.create_all(bind=engine)
+
+# Render (và các host dùng đĩa tạm) xoá sạch filesystem mỗi lần instance khởi
+# động lại. SQLite nằm trên đó nghĩa là truyện import sau lần deploy sẽ bốc hơi
+# khi server ngủ dậy — đúng lỗi "đọc xong thoát ra là mất truyện". Đặt
+# DATABASE_URL trỏ tới Postgres để dữ liệu tách khỏi đĩa tạm.
+if IS_SQLITE and os.getenv("RENDER"):
+    print(
+        "[CẢNH BÁO] Đang chạy trên Render nhưng dùng SQLite trên đĩa tạm — dữ "
+        "liệu sẽ MẤT mỗi lần server restart. Hãy đặt biến môi trường DATABASE_URL "
+        "trỏ tới Postgres.",
+        flush=True,
+    )
 
 app = FastAPI(title="Thư Viện Truyện Cá Nhân")
 app.add_middleware(
@@ -38,7 +52,9 @@ app.include_router(library.router, prefix="/api", tags=["library"])
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "message": "Backend is running"}
+    # 'database' để mở trình duyệt vào /api/health là biết ngay đang lưu ở đâu:
+    # thấy 'postgresql' là dữ liệu đã an toàn qua các lần restart.
+    return {"status": "ok", "message": "Backend is running", "database": active_backend()}
 
 @app.post("/api/import/test")
 def import_test():
