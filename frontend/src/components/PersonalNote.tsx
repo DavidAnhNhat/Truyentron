@@ -49,11 +49,11 @@ export function PersonalNote() {
               <p className="eyebrow">Ghi chú nhỏ</p>
             </div>
             <p className="mt-5 max-w-[24ch] font-display text-[clamp(1.5rem,3.4vw,2.1rem)] leading-[1.3] text-ink">
-              Đọc chậm thôi, truyện không chạy đi đâu mất.
+              Khuya rồi, đọc nốt trang này thôi rồi ngủ nhé.
             </p>
             <p className="mt-4 max-w-[46ch] text-sm leading-[1.85] text-ink-dim">
-              Chỗ này để mở lúc rảnh, lúc chờ cơm chín, hay lúc nằm mãi không ngủ được.
-              Không có gì phải đọc cho kịp ai cả.
+              Truyện vẫn nằm đây đợi, mai mở lại vẫn còn nguyên. Đừng thức muộn quá,
+              mắt nhắm không nổi thì cứ để dành mai đọc tiếp, được không?
             </p>
           </div>
         </div>

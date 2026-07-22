@@ -433,12 +433,24 @@
   animation: egg-wobble 0.82s var(--ease-soft) 0.3s 2 both;
 }
 
-/* Đường nứt tự vẽ ra ở nhịp cuối, ngay trước lúc chuyển trang.
-   dasharray phải ≥ chiều dài path, nếu không nét đứt sẽ lặp lại thấy rõ. */
-.egg-crack {
-  stroke-dasharray: 80;
-  stroke-dashoffset: 80;
-  animation: egg-crack 0.46s var(--ease-out) 1.42s forwards;
+/* Quả trứng chớp mắt một cái ở khoảng giữa màn chào. transform-box: fill-box
+   để scaleY xoay quanh tâm chính hai con mắt chứ không phải gốc toạ độ SVG. */
+.egg-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: egg-blink 2s var(--ease-soft) 0.6s 1 both;
+}
+
+@keyframes egg-blink {
+  0%,
+  44%,
+  56%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.12);
+  }
 }
 
 @keyframes egg-enter {
@@ -486,11 +498,6 @@
   }
 }
 
-@keyframes egg-crack {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
 
 .egg-caption {
   text-align: center;
@@ -560,10 +567,6 @@
     opacity: 1;
     transform: none;
     animation: none;
-  }
-
-  .egg-crack {
-    stroke-dashoffset: 0;
   }
 }
 

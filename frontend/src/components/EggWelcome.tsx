@@ -50,47 +50,78 @@ export function EggWelcome({ onDone }: EggWelcomeProps) {
       <div className="egg-stage">
         <svg className="egg-svg" viewBox="0 0 100 104" aria-hidden focusable="false">
           <defs>
-            {/* Vỏ trứng: kem ở đỉnh, hồng phấn đọng lại ở đáy. Màu lấy từ token
-                nên ban đêm quả trứng dịu lại thay vì trắng chói giữa nền tối. */}
-            <linearGradient id="vo-trung" x1="0.3" y1="0" x2="0.7" y2="1">
-              <stop offset="0%" stopColor="var(--egg-top)" />
-              <stop offset="58%" stopColor="var(--egg-mid)" />
-              <stop offset="100%" stopColor="var(--egg-bottom)" />
-            </linearGradient>
+            {/* Vỏ trứng nâu: sáng bóng chếch trên bên trái, sẫm dần xuống đáy —
+                dùng gradient toả tròn để quả trứng có khối tròn thật. */}
+            <radialGradient id="vo-trung" cx="0.38" cy="0.32" r="0.85">
+              <stop offset="0%" stopColor="#f4dcbc" />
+              <stop offset="42%" stopColor="#d8ab7a" />
+              <stop offset="78%" stopColor="#c1905f" />
+              <stop offset="100%" stopColor="#a97844" />
+            </radialGradient>
           </defs>
 
           {/* Bóng đổ mềm ngay dưới chân trứng, để nó có chỗ đứng */}
-          <ellipse cx="50" cy="99" rx="23" ry="3.5" fill="rgb(var(--egg-line-rgb))" opacity="0.09" />
+          <ellipse cx="50" cy="99" rx="23" ry="3.5" fill="#5a3b1f" opacity="0.12" />
 
           <path
             d="M50 6C71 6 87 33 87 57.5C87 79.5 70.5 96 50 96C29.5 96 13 79.5 13 57.5C13 33 29 6 50 6Z"
             fill="url(#vo-trung)"
-            stroke="rgb(var(--egg-line-rgb))"
-            strokeOpacity="0.22"
-            strokeWidth="1.4"
+            stroke="#8a6038"
+            strokeOpacity="0.3"
+            strokeWidth="1.2"
           />
 
-          {/* Vệt sáng nhỏ chếch trên bên trái — đủ để vỏ trứng có khối */}
-          <ellipse
-            cx="37"
-            cy="34"
-            rx="8.5"
-            ry="12"
-            fill="var(--egg-shine)"
-            opacity="0.62"
-            transform="rotate(-20 37 34)"
-          />
+          {/* Vệt sáng bóng chếch trên bên trái — làm vỏ trứng long lanh */}
+          <ellipse cx="37" cy="34" rx="8.5" ry="12" fill="#ffffff" opacity="0.5" transform="rotate(-20 37 34)" />
 
+          {/* Đốm lấm tấm như vỏ trứng gà, né vùng mặt cho gọn */}
+          <g fill="#9c6a3d" opacity="0.26">
+            <circle cx="30" cy="50" r="1.2" />
+            <circle cx="70" cy="40" r="1.1" />
+            <circle cx="66" cy="72" r="1.4" />
+            <circle cx="34" cy="68" r="1" />
+            <circle cx="62" cy="84" r="1.5" />
+            <circle cx="40" cy="26" r="0.9" />
+            <circle cx="72" cy="58" r="1.1" />
+          </g>
+
+          {/* ── Khuôn mặt ᴥ ──────────────────────────────────── */}
+          <g className="egg-eyes" fill="#2a1c12">
+            <rect x="39.7" y="45" width="4.6" height="9" rx="2.3" />
+            <rect x="55.7" y="45" width="4.6" height="9" rx="2.3" />
+          </g>
           <path
-            className="egg-crack"
-            d="M24 55L37 46L45 58L57 45L67 56L77 48"
+            d="M40 57C40 64 47 66 50 60C53 66 60 64 60 57"
             fill="none"
-            stroke="rgb(var(--egg-line-rgb))"
-            strokeOpacity="0.4"
-            strokeWidth="1.6"
+            stroke="#2a1c12"
+            strokeWidth="2.4"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
+
+          {/* ── Nơ hồng đậu trên vai phải, hơi nghiêng cho tinh nghịch ── */}
+          <g transform="rotate(-12 70 21)">
+            {/* Hai dải đuôi nơ buông xuống */}
+            <path d="M69 24L66 38L70 35Z" fill="#ef97ba" stroke="#db77a4" strokeWidth="0.8" strokeLinejoin="round" />
+            <path d="M72 24L75 38L71 35Z" fill="#ef97ba" stroke="#db77a4" strokeWidth="0.8" strokeLinejoin="round" />
+            {/* Hai cánh nơ */}
+            <path
+              d="M70 21C63 12 54 13 56 22C54 30 63 29 70 21Z"
+              fill="#f6a5c6"
+              stroke="#db77a4"
+              strokeWidth="1"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M70 21C77 12 86 13 84 22C86 30 77 29 70 21Z"
+              fill="#f6a5c6"
+              stroke="#db77a4"
+              strokeWidth="1"
+              strokeLinejoin="round"
+            />
+            {/* Nút nơ ở giữa */}
+            <rect x="67.4" y="16.8" width="5.2" height="8.4" rx="2.5" fill="#ea8cb4" stroke="#db77a4" strokeWidth="0.8" />
+          </g>
         </svg>
       </div>
 

@@ -368,10 +368,12 @@ function App() {
     try {
       setMeta(await importNovel(url))
       setStatusMessage('Đã đọc xong metadata. Kiểm tra rồi lưu lại.')
-    } catch {
+    } catch (err) {
       setMeta(null)
       setStatusMessage('')
-      setError('Nhập truyện thất bại. Kiểm tra lại đường dẫn.')
+      // Hiện đúng lý do từ máy chủ (mất kết nối / nguồn chưa hỗ trợ / không đọc
+      // được chương) thay vì luôn đổ cho "sai link".
+      setError(err instanceof Error ? err.message : 'Nhập truyện thất bại. Kiểm tra lại đường dẫn.')
     } finally {
       setBusy(false)
     }

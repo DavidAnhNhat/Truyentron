@@ -1,7 +1,11 @@
 import asyncio
 import time
+from pathlib import Path
+
 from fastapi import BackgroundTasks, Body, Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 
 import os
@@ -147,6 +151,35 @@ def download_novel_chapters(novel_id: int):
     finally:
         db.close()
 
-@app.get("/", include_in_schema=False)
-def root():
-    return {"message": "Thư Viện Truyện Cá Nhân backend đang chạy"}
+# ── Phục vụ giao diện (SPA) ngay từ backend ────────────────────────────────
+# Một server DUY NHẤT trả cả API (/api/...) lẫn trang web đã build ở
+# frontend/dist. Nhờ vậy đường dẫn "/api" mà frontend gọi luôn cùng origin với
+# trang -> hết cảnh "mở web lên nhưng không gọi được backend", vốn là nguyên
+# nhân khiến nhập link báo lỗi dù link hoàn toàn đúng.
+#
+# Phần này phải đặt CUỐI FILE: route bắt-tất-cả bên dưới chỉ được khớp sau khi
+# mọi route /api/... ở trên đã có cơ hội khớp trước.
+FRONTEND_DIST = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
+
+if FRONTEND_DIST.is_dir():
+    if (FRONTEND_DIST / "assets").is_dir():
+        app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def serve_spa(full_path: str):
+        # /api/... đã được các route ở trên xử lý; ở đây chỉ còn yêu cầu cho trang.
+        # Chặn rõ để một /api sai không vô tình trả về trang HTML.
+        if full_path.startswith("api"):
+            raise HTTPException(status_code=404, detail="Not found")
+        candidate = FRONTEND_DIST / full_path
+        if full_path and candidate.is_file():
+            return FileResponse(candidate)
+        # Mọi đường dẫn còn lại -> trả index.html để React tự định tuyến.
+        return FileResponse(FRONTEND_DIST / "index.html")
+else:
+    @app.get("/", include_in_schema=False)
+    def root():
+        return {
+            "message": "Backend đang chạy nhưng chưa thấy frontend/dist. "
+            "Hãy chạy 'npm run build' trong thư mục frontend."
+        }

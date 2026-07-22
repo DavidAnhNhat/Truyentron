@@ -31,15 +31,26 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       signal: controller.signal,
     })
     if (!response.ok) {
-      const text = await response.text()
-      throw new ApiError(text || 'API request failed', response.status)
+      // FastAPI trả lỗi dạng {"detail": "..."} — bóc ra để hiện ĐÚNG lý do
+      // (vd "Website chưa được hỗ trợ") thay vì một câu chung chung.
+      let detail = ''
+      try {
+        const data = await response.json()
+        if (data && typeof data.detail === 'string') detail = data.detail
+      } catch {
+        // thân phản hồi không phải JSON — bỏ qua, dùng thông báo mặc định
+      }
+      throw new ApiError(detail || `Máy chủ báo lỗi (HTTP ${response.status}).`, response.status)
     }
     return response.json()
   } catch (err) {
+    if (err instanceof ApiError) throw err
     if (err instanceof DOMException && err.name === 'AbortError') {
-      throw new Error('Máy chủ phản hồi quá lâu. Vui lòng thử lại.')
+      throw new ApiError('Máy chủ phản hồi quá lâu. Vui lòng thử lại.', 408)
     }
-    throw err
+    // fetch ném TypeError khi KHÔNG tới được server (backend chưa chạy / sai địa
+    // chỉ). Đây là lỗi hay bị nhầm thành "link sai" — nói thẳng ra cho dễ sửa.
+    throw new ApiError('Không kết nối được máy chủ. Kiểm tra backend đã chạy chưa.', 0)
   } finally {
     clearTimeout(timer)
   }

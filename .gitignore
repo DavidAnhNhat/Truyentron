@@ -17,8 +17,9 @@ novel_library.db
 
 # Node
 node_modules/
-dist/
 .env
+# Lưu ý: KHÔNG bỏ qua frontend/dist — bản giao diện đã build cần được đẩy lên
+# host để Render phục vụ sẵn, khỏi phải cài Node để build lại trên server.
 .DS_Store
 
 # File rác / tạm không đẩy lên host
