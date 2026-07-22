@@ -21,6 +21,7 @@ function createDefaultSettings(): ReaderSettings {
     fontFamily: 'noto-serif',
     fontSize: getDefaultFontSize(),
     theme: 'sepia',
+    themeExplicit: false,
     widthPreset: 'wide',
     lineHeight: READER_LIMITS.lineHeight.default,
   }
@@ -36,6 +37,10 @@ function loadSettings(): ReaderSettings {
       fontFamily: parsed.fontFamily ?? defaults.fontFamily,
       fontSize: parsed.fontSize ?? defaults.fontSize,
       theme: parsed.theme ?? defaults.theme,
+      // Bản lưu cũ chưa có cờ này. Suy ra từ dữ liệu đang có: giao diện khác
+      // mặc định thì chắc chắn là do tự chọn, nên giữ nguyên thay vì bất ngờ
+      // kéo nó về theo chế độ chung.
+      themeExplicit: parsed.themeExplicit ?? (parsed.theme != null && parsed.theme !== defaults.theme),
       widthPreset: parsed.widthPreset ?? (parsed.width != null ? migrateWidthToPreset(parsed.width) : defaults.widthPreset),
       lineHeight: parsed.lineHeight ?? defaults.lineHeight,
     }
@@ -104,7 +109,12 @@ export function useReaderSettings() {
     }))
   }, [])
 
-  const setTheme = useCallback((theme: ReaderTheme) => updateSettings({ theme }), [updateSettings])
+  // Tự bấm chọn một lần là từ đó trang đọc giữ đúng giao diện đó, không còn
+  // đổi theo nút sáng/tối của trang nữa.
+  const setTheme = useCallback(
+    (theme: ReaderTheme) => updateSettings({ theme, themeExplicit: true }),
+    [updateSettings],
+  )
   const setFontFamily = useCallback((fontFamily: ReaderFont) => updateSettings({ fontFamily }), [updateSettings])
   const setWidthPreset = useCallback(
     (widthPreset: ReaderWidthPreset) => updateSettings({ widthPreset }),

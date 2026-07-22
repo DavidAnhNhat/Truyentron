@@ -7,6 +7,9 @@ export interface ReaderSettings {
   fontFamily: ReaderFont
   fontSize: number
   theme: ReaderTheme
+  /** Người đọc đã tự bấm chọn giao diện đọc hay chưa. Chưa bấm thì trang đọc
+   *  đi theo chế độ sáng/tối chung; bấm rồi thì lựa chọn đó được giữ nguyên. */
+  themeExplicit: boolean
   widthPreset: ReaderWidthPreset
   lineHeight: number
 }
@@ -25,10 +28,16 @@ export const READER_FONT_LABELS: Record<ReaderFont, string> = {
   times: 'Times New Roman',
 }
 
-export const READER_THEMES: Record<ReaderTheme, { background: string; color: string; label: string }> = {
-  light: { background: '#ffffff', color: '#1a1a1a', label: 'Sáng' },
-  dark: { background: '#1a1a2e', color: '#d1d5db', label: 'Tối' },
-  sepia: { background: '#f8f3e8', color: '#3a3128', label: 'Sepia' },
+/** Mỗi giao diện mang theo màu nhấn riêng thay vì dùng chung màu mận của trang.
+ *  Mận trên nền đêm gần như chìm hẳn, còn hồng trên nền giấy thì mất hút — nên
+ *  vạch tiến độ và gạch chỉ đầu chương phải đổi màu theo nền. */
+export const READER_THEMES: Record<
+  ReaderTheme,
+  { background: string; color: string; accent: string; label: string }
+> = {
+  light: { background: '#FDF8F5', color: '#46242B', accent: '#773F47', label: 'Sáng' },
+  dark: { background: '#241419', color: '#E9D8DA', accent: '#E8A0BE', label: 'Đêm' },
+  sepia: { background: '#F7EFE4', color: '#463527', accent: '#8A4A52', label: 'Giấy cũ' },
 }
 
 export const READER_WIDTH_PRESETS: Record<
@@ -74,6 +83,16 @@ export function getEffectiveReaderWidth(
   }
 
   return { maxWidth: READER_WIDTH_PRESETS[preset].desktopCss, isFullWidth: false }
+}
+
+/** Giao diện đọc thực sự được dùng.
+ *
+ *  Bật nền tối cho cả trang rồi mở một chương ra mà gặp nền kem chói mắt thì
+ *  hỏng hẳn cảm giác — nên khi người đọc chưa tự chọn, trang đọc đi theo chế
+ *  độ chung: tối thì "Đêm", sáng thì "Giấy cũ". */
+export function resolveReaderTheme(settings: ReaderSettings, darkSite: boolean): ReaderTheme {
+  if (settings.themeExplicit) return settings.theme
+  return darkSite ? 'dark' : 'sepia'
 }
 
 export function migrateWidthToPreset(width?: number): ReaderWidthPreset {

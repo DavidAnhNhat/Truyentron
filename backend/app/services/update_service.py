@@ -1,4 +1,5 @@
 import asyncio
+import re
 import time
 from datetime import datetime
 
@@ -13,6 +14,23 @@ STARTUP_DELAY_SECONDS = 60     # hoãn quét lần đầu sau khi server khởi 
 CHAPTER_DOWNLOAD_DELAY = 0.3   # giây nghỉ giữa các chương khi tự cập nhật
 
 
+def _novel_slug(url: str) -> str:
+    """Đoạn path đầu tiên của URL truyện, vd .../tiem-tap-hoa-am-duong/... """
+    match = re.search(r"https?://[^/]+/([^/?#]+)", url or "")
+    if not match:
+        return ""
+    slug = match.group(1)
+    return "" if re.fullmatch(r"trang-\d+", slug) else slug
+
+
+def _belongs_to(chapter_url: str, slug: str) -> bool:
+    # Không xác định được slug thì cho qua: chốt chặn này chỉ để bắt trường hợp
+    # rõ ràng là sai, không phải để chặn các nguồn có cấu trúc URL khác.
+    if not slug:
+        return True
+    return f"/{slug}/" in (str(chapter_url) or "")
+
+
 def sync_update_novel(novel_id: int):
     db: Session = SessionLocal()
     try:
@@ -23,8 +41,21 @@ def sync_update_novel(novel_id: int):
         if not scraper:
             return
         meta = import_novel_metadata(scraper, novel.source_url)
-        existing = {chapter.number for chapter in novel.chapters}
-        new_chapters = [c for c in meta.chapters if c.number not in existing]
+        # Truy vấn riêng số chương thay vì novel.chapters: tránh load toàn bộ content vào RAM
+        existing = crud.get_existing_chapter_numbers(db, novel.id)
+        candidates = [c for c in meta.chapters if c.number not in existing]
+
+        # Chốt chặn cuối trước khi ghi: đường dẫn chương phải nằm trong đúng
+        # truyện này. Vòng cập nhật nền chạy 6 tiếng một lần và không ai ngồi
+        # nhìn, nên một lỗi ở scraper từng âm thầm đắp hơn 1.000 chương của
+        # truyện khác vào đây. Rẻ hơn nhiều so với việc đi dọn lại sau.
+        slug = _novel_slug(novel.source_url)
+        new_chapters = [c for c in candidates if _belongs_to(c.url, slug)]
+        if slug and len(new_chapters) != len(candidates):
+            print(
+                f"[update] novel={novel.id} bỏ qua {len(candidates) - len(new_chapters)} "
+                f"chương không thuộc '{slug}'"
+            )
         from ..schemas import ChapterCreate
 
         saved = 0

@@ -1,3 +1,5 @@
+from typing import List, Optional
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -53,3 +55,14 @@ def add_note(note: schemas.NoteCreate, db: Session = Depends(get_db)):
 @router.get("/stats")
 def stats(db: Session = Depends(get_db)):
     return crud.get_stats(db)
+
+@router.post("/reading-sessions")
+def save_reading_sessions(batch: schemas.ReadingSessionBatch, db: Session = Depends(get_db)):
+    """Nhận các phiên đọc từ trình duyệt để sao lưu/đồng bộ giữa các thiết bị.
+    Upsert theo client_id nên đẩy lại bao nhiêu lần cũng không nhân đôi."""
+    saved = crud.save_reading_sessions(db, batch.sessions)
+    return {"saved": saved}
+
+@router.get("/reading-sessions", response_model=List[schemas.ReadingSessionRead])
+def read_reading_sessions(since_ms: Optional[int] = None, db: Session = Depends(get_db)):
+    return crud.list_reading_sessions(db, since_ms)

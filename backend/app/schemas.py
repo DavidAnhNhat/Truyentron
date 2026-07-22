@@ -45,6 +45,17 @@ class ChapterRead(BaseModel):
     class Config:
         orm_mode = True
 
+class ChapterListItem(BaseModel):
+    """Chương trong danh sách: KHÔNG kèm content để payload nhẹ (content tải riêng khi đọc)."""
+    id: int
+    novel_id: int
+    title: str
+    url: str
+    number: int
+
+    class Config:
+        from_attributes = True
+
 class NovelRead(BaseModel):
     id: int
     title: str
@@ -86,3 +97,30 @@ class UpdateLogRead(BaseModel):
 
     class Config:
         orm_mode = True
+
+class ReadingSessionCreate(BaseModel):
+    client_id: str
+    novel_id: Optional[int] = None
+    novel_title: Optional[str] = None
+    chapter_id: Optional[int] = None
+    chapter_number: Optional[int] = None
+    words: int = 0
+    active_ms: int = 0
+    started_at_ms: int
+
+class ReadingSessionBatch(BaseModel):
+    """Trình duyệt gom nhiều phiên chưa đồng bộ rồi đẩy một lượt."""
+    sessions: List[ReadingSessionCreate] = []
+
+class ReadingSessionRead(BaseModel):
+    client_id: str
+    novel_id: Optional[int]
+    novel_title: Optional[str]
+    chapter_id: Optional[int]
+    chapter_number: Optional[int]
+    words: int
+    active_ms: int
+    started_at_ms: int
+
+    class Config:
+        from_attributes = True

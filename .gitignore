@@ -11,9 +11,18 @@ env/
 # SQLite
 *.db
 novel_library.db
+# File phụ của chế độ WAL
+*.db-wal
+*.db-shm
 
 # Node
 node_modules/
 dist/
 .env
 .DS_Store
+
+# File rác / tạm không đẩy lên host
+*.zip
+/*.jpg
+/*.jpeg
+/*.png

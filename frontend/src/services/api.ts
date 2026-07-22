@@ -2,20 +2,51 @@ import { Chapter, Novel, NovelMeta } from '../types'
 
 const API_BASE = import.meta.env.VITE_API_BASE || '/api'
 
+// Host free tier có thể mất ~50s để "thức dậy" sau khi ngủ, nên timeout phải đủ dài
+const REQUEST_TIMEOUT_MS = 90_000
+
+/** Giữ lại mã HTTP để nơi gọi phân biệt được "dữ liệu không còn" (404 — phải
+ *  đồng bộ lại) với lỗi mạng nhất thời (chỉ cần báo và thử lại). */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message)
+    this.name = 'ApiError'
+  }
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers ?? {})
   if (options.body != null && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
-  })
-  if (!response.ok) {
-    const text = await response.text()
-    throw new Error(text || 'API request failed')
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+  try {
+    const response = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers,
+      signal: controller.signal,
+    })
+    if (!response.ok) {
+      const text = await response.text()
+      throw new ApiError(text || 'API request failed', response.status)
+    }
+    return response.json()
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new Error('Máy chủ phản hồi quá lâu. Vui lòng thử lại.')
+    }
+    throw err
+  } finally {
+    clearTimeout(timer)
   }
-  return response.json()
+}
+
+export async function pingHealth() {
+  return request<{ status: string }>('/health')
 }
 
 export async function importNovel(url: string): Promise<NovelMeta> {
@@ -25,28 +56,47 @@ export async function importNovel(url: string): Promise<NovelMeta> {
   })
 }
 
+// Lưu ý: đường dẫn phải khớp CHÍNH XÁC dấu "/" cuối với route backend,
+// nếu lệch sẽ bị 307 redirect trên mỗi request (chậm gấp đôi, dễ lỗi sau proxy HTTPS).
 export async function fetchNovels(search?: string): Promise<Novel[]> {
   const query = search ? `?search=${encodeURIComponent(search)}` : ''
-  return request<Novel[]>(`/novels${query}`)
+  return request<Novel[]>(`/novels/${query}`)
 }
 
 export async function deleteNovel(novelId: number) {
-  return request(`/novels/${novelId}/`, { method: 'DELETE' })
+  return request(`/novels/${novelId}`, { method: 'DELETE' })
 }
 
 export async function fetchNovelChapters(novelId: number): Promise<Chapter[]> {
-  return request<Chapter[]>(`/novels/${novelId}/chapters/`)
+  return request<Chapter[]>(`/novels/${novelId}/chapters`)
 }
 
 export async function fetchChapter(novelId: number, chapterId: number): Promise<Chapter> {
-  return request<Chapter>(`/novels/${novelId}/chapters/${chapterId}/`)
+  return request<Chapter>(`/novels/${novelId}/chapters/${chapterId}`)
 }
 
 export async function saveProgress(novelId: number, chapterId: number, position: number) {
-  return request('/progress/', {
+  return request('/progress', {
     method: 'POST',
     body: JSON.stringify({ novel_id: novelId, chapter_id: chapterId, position }),
   })
+}
+
+export interface ReadingProgress {
+  novel_id: number
+  chapter_id: number | null
+  position: number
+  updated_at: string
+}
+
+/** Backend trả 404 khi truyện chưa từng được đọc — đó là trạng thái bình
+ *  thường, không phải lỗi, nên quy về null thay vì ném ngoại lệ. */
+export async function fetchProgress(novelId: number): Promise<ReadingProgress | null> {
+  try {
+    return await request<ReadingProgress>(`/progress/${novelId}`)
+  } catch {
+    return null
+  }
 }
 
 export interface LibraryStats {
@@ -60,7 +110,7 @@ export async function fetchStats(): Promise<LibraryStats> {
 }
 
 export async function downloadNovel(novelId: number) {
-  return request(`/novels/${novelId}/download/`, { method: 'POST' })
+  return request(`/novels/${novelId}/download`, { method: 'POST' })
 }
 
 export async function saveNovel(metadata: NovelMeta) {
@@ -80,5 +130,74 @@ export async function saveNovel(metadata: NovelMeta) {
 }
 
 export async function testImport() {
-  return request<NovelMeta>('/import/test/', { method: 'POST' })
+  return request<NovelMeta>('/import/test', { method: 'POST' })
+}
+
+// ── Phiên đọc (thống kê) ───────────────────────────────────────────
+// Server chỉ là bản sao lưu / cầu nối giữa các thiết bị; nguồn hiển thị chính
+// vẫn là localStorage nên các hàm này luôn được gọi kiểu "cố gắng, hỏng thì thôi".
+
+interface ServerReadingSession {
+  client_id: string
+  novel_id: number | null
+  novel_title: string | null
+  chapter_id: number | null
+  chapter_number: number | null
+  words: number
+  active_ms: number
+  started_at_ms: number
+}
+
+/** Shape gọn của một phiên đọc phía client, khai báo tại đây để api không phải
+ *  phụ thuộc ngược vào lib. lib/statsStore mới là nơi định nghĩa ReadingSession
+ *  đầy đủ; hai shape này cố ý trùng trường. */
+export interface ApiReadingSession {
+  id: string
+  novelId: number | null
+  novelTitle: string
+  chapterId: number | null
+  chapterNumber: number | null
+  words: number
+  activeMs: number
+  startedAt: number
+}
+
+function toServer(s: ApiReadingSession): ServerReadingSession {
+  return {
+    client_id: s.id,
+    novel_id: s.novelId,
+    novel_title: s.novelTitle,
+    chapter_id: s.chapterId,
+    chapter_number: s.chapterNumber,
+    words: s.words,
+    active_ms: s.activeMs,
+    started_at_ms: s.startedAt,
+  }
+}
+
+function fromServer(s: ServerReadingSession): ApiReadingSession {
+  return {
+    id: s.client_id,
+    novelId: s.novel_id,
+    novelTitle: s.novel_title ?? '',
+    chapterId: s.chapter_id,
+    chapterNumber: s.chapter_number,
+    words: s.words,
+    activeMs: s.active_ms,
+    startedAt: s.started_at_ms,
+  }
+}
+
+export async function pushReadingSessions(sessions: ApiReadingSession[]): Promise<void> {
+  if (!sessions.length) return
+  await request('/reading-sessions', {
+    method: 'POST',
+    body: JSON.stringify({ sessions: sessions.map(toServer) }),
+  })
+}
+
+export async function fetchReadingSessions(sinceMs?: number): Promise<ApiReadingSession[]> {
+  const query = sinceMs != null ? `?since_ms=${sinceMs}` : ''
+  const rows = await request<ServerReadingSession[]>(`/reading-sessions${query}`)
+  return rows.map(fromServer)
 }

@@ -2,33 +2,578 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ============================================================
+   TRỨNG — hệ thống thiết kế
+   Giấy ấm (nền) đối lại mực mận (chữ), hồng phấn là không khí.
+   Mận chín làm điểm neo: nút, gạch chỉ, trạng thái đang chọn.
+   Hồng chỉ dùng cho mảng nền, vệt phủ, hover — không bao giờ
+   làm màu chữ, vì hồng trên kem thì không đọc nổi.
+   Phân cấp dựa vào kiểu chữ, khoảng trống và đường kẻ chỉ.
+   ============================================================ */
+
 :root {
   color-scheme: light;
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Màu gốc khai báo dưới dạng ba kênh RGB rời, KHÔNG phải mã hex.
+     Tailwind cần dạng này để chèn được alpha (bg-base/90 → rgb(... / 0.9));
+     nếu biến chứa hex, tiện ích alpha sinh ra màu không hợp lệ và phần tử
+     mất hẳn nền. Mỗi màu kèm một biến đã dựng sẵn để dùng trong CSS thuần. */
+
+  /* Nền — giấy ấm, không bao giờ trắng tuyệt đối */
+  --bg-page-rgb: 253 248 245;
+  --bg-primary-rgb: 253 248 245;
+  --bg-secondary-rgb: 249 240 235;
+  --surface-rgb: 252 243 245;
+  --surface-elevated-rgb: 255 252 251;
+  --surface-hover-rgb: 250 235 240;
+
+  /* Chữ — mực mận, cố ý không dùng #000 */
+  --text-primary-rgb: 119 63 71;
+  --text-secondary-rgb: 125 90 96;
+  --text-muted-rgb: 141 111 116;
+
+  /* Mận chín — màu neo, dùng ở nút và mọi chỉ báo trạng thái */
+  --plum-rgb: 119 63 71;
+  --plum-deep-rgb: 92 46 53;
+
+  /* Hồng phấn — không khí của trang: mảng nền, vệt phủ, hover */
+  --blush-rgb: 252 182 219;
+  --blush-wash-rgb: 253 231 241;
+  --blush-deep-rgb: 232 148 191;
+
+  --danger-rgb: 176 62 62;
+
+  /* Vỏ trứng của màn chào — tách riêng vì ban đêm quả trứng không đổi thành
+     màu nền tối, nó chỉ dịu đi như trứng đặt dưới ánh trăng. */
+  --egg-top: #fffcfb;
+  --egg-mid: #fdedf4;
+  --egg-bottom: #fcd4e6;
+  --egg-line-rgb: 119 63 71;
+  --egg-shine: #ffffff;
+
+  --bg-page: rgb(var(--bg-page-rgb));
+  --bg-primary: rgb(var(--bg-primary-rgb));
+  --bg-secondary: rgb(var(--bg-secondary-rgb));
+  --surface: rgb(var(--surface-rgb));
+  --surface-elevated: rgb(var(--surface-elevated-rgb));
+  --surface-hover: rgb(var(--surface-hover-rgb));
+  --text-primary: rgb(var(--text-primary-rgb));
+  --text-secondary: rgb(var(--text-secondary-rgb));
+  --text-muted: rgb(var(--text-muted-rgb));
+  --plum: rgb(var(--plum-rgb));
+  --plum-deep: rgb(var(--plum-deep-rgb));
+  --blush: rgb(var(--blush-rgb));
+  --blush-wash: rgb(var(--blush-wash-rgb));
+  --blush-deep: rgb(var(--blush-deep-rgb));
+  --danger: rgb(var(--danger-rgb));
+
+  /* Đường kẻ chỉ — mảnh, mang tính cấu trúc kiểu ấn phẩm */
+  --border-subtle: rgb(var(--plum-rgb) / 0.13);
+  --border-strong: rgb(var(--plum-rgb) / 0.24);
+  --plum-dim: rgb(var(--plum-rgb) / 0.08);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-soft: cubic-bezier(0.33, 0.9, 0.4, 1);
+  --shell: 1180px;
+
+  font-family: 'Be Vietnam Pro', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-synthesis-weight: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
-.dark {
+/* ── Ban đêm ──────────────────────────────────────────────────
+   Chỉ ghi đè giá trị của token, không đụng tới một class nào.
+   Vai trò hai màu nhấn ĐẢO lại so với ban ngày: mận chín quá tối để
+   làm điểm neo trên nền đêm, nên --plum trở thành hồng sáng (nút,
+   gạch chỉ, trạng thái đang chọn), còn --blush tụt xuống thành mảng
+   nền tối. Nhờ vậy .btn-primary vẫn là "nền màu neo, chữ màu trang"
+   mà không phải viết thêm luật riêng cho chế độ tối.               */
+:root[data-theme='dark'] {
   color-scheme: dark;
-  background-color: #0f172a;
+
+  --bg-page-rgb: 26 18 21;
+  --bg-primary-rgb: 26 18 21;
+  --bg-secondary-rgb: 34 24 28;
+  --surface-rgb: 40 28 33;
+  --surface-elevated-rgb: 46 33 38;
+  --surface-hover-rgb: 56 40 46;
+
+  --text-primary-rgb: 240 224 228;
+  --text-secondary-rgb: 199 174 181;
+  --text-muted-rgb: 156 130 138;
+
+  /* Màu neo: hồng sáng. --plum-deep là biến thể dùng cho hover nên ban đêm
+     nó phải SÁNG hơn --plum, ngược hẳn với ban ngày. */
+  --plum-rgb: 237 172 201;
+  --plum-deep-rgb: 248 197 220;
+
+  /* Hồng phấn tụt xuống làm nền: rãnh tiến độ, mảng lót, nền hover */
+  --blush-rgb: 120 74 92;
+  --blush-wash-rgb: 48 33 39;
+  --blush-deep-rgb: 240 160 200;
+
+  --danger-rgb: 232 128 128;
+
+  --egg-top: #f4e7ec;
+  --egg-mid: #e6ccd8;
+  --egg-bottom: #cfa8bc;
+  --egg-line-rgb: 26 18 21;
+  --egg-shine: #fffafc;
 }
 
-body {
-  @apply bg-slate-50 text-slate-900;
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Đổi màu cả trang khi bật/tắt đêm. Chỉ đặt ở đây, không đặt lên "*",
+     để việc chuyển màu không kéo theo mọi transition khác trên trang. */
+  html,
+  body {
+    transition: background-color 0.4s var(--ease-out), color 0.4s var(--ease-out);
+  }
+
+  body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    overflow-x: hidden;
+  }
+
+  /* Hạt giấy rất nhẹ. Nền phẳng tuyệt đối trông như màn hình; một chút nhiễu
+     kéo nó về phía trang giấy. Đặt fixed để không trôi theo lúc cuộn. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.4;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E");
+  }
+
+  /* Hạt nhiễu là màu xám sáng, trên nền đêm nó nổi hơn hẳn so với trên giấy —
+     giảm lại để không thành màn sương phủ khắp trang. */
+  :root[data-theme='dark'] body::before {
+    opacity: 0.22;
+  }
+
+  /* Nội dung nằm trên lớp hạt giấy */
+  #root {
+    position: relative;
+    z-index: 1;
+  }
+
+  ::selection {
+    background: rgb(var(--blush-rgb) / 0.55);
+    color: var(--plum-deep);
+  }
+
+  /* Vòng focus rõ ràng — bắt buộc, và dùng chung một kiểu toàn site */
+  :focus-visible {
+    outline: 2px solid var(--plum);
+    outline-offset: 2px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: Lora, Georgia, serif;
+    font-weight: 500;
+    letter-spacing: -0.012em;
+  }
+
+  input,
+  button,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  /* Thanh cuộn hòa vào nền thay vì cắt ngang bố cục */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--plum-rgb) / 0.22) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--plum-rgb) / 0.2);
+    border: 3px solid var(--bg-primary);
+    border-radius: 99px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(var(--plum-rgb) / 0.35);
+  }
 }
 
-.dark body {
-  @apply bg-slate-950 text-slate-100;
+@layer components {
+  .shell {
+    width: 100%;
+    max-width: var(--shell);
+    margin-inline: auto;
+    padding-inline: clamp(1.25rem, 5vw, 3.5rem);
+  }
+
+  /* Nhãn nhỏ in hoa, giãn chữ — mô-típ lặp lại tạo nhịp cho toàn trang */
+  .eyebrow {
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  /* Số liệu luôn dùng chữ số đều bề ngang để cột không nhảy */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 4px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1;
+    padding: 0.8125rem 1.5rem;
+    transition: background-color 0.25s var(--ease-out), color 0.25s var(--ease-out),
+      border-color 0.25s var(--ease-out), transform 0.25s var(--ease-out);
+  }
+
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .btn:disabled {
+    opacity: 0.36;
+    cursor: not-allowed;
+  }
+
+  .btn-primary {
+    background: var(--plum);
+    color: rgb(var(--bg-page-rgb));
+    font-weight: 500;
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: var(--plum-deep);
+  }
+
+  .btn-ghost {
+    border: 1px solid var(--border-strong);
+    color: var(--plum);
+  }
+
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--blush-wash);
+    border-color: rgb(var(--plum-rgb) / 0.4);
+  }
+
+  .btn-quiet {
+    color: var(--text-secondary);
+    padding-inline: 0.75rem;
+  }
+
+  .btn-quiet:hover:not(:disabled) {
+    color: var(--plum);
+    background: var(--blush-wash);
+  }
+
+  .field {
+    width: 100%;
+    background: var(--surface-elevated);
+    border: 1px solid var(--border-subtle);
+    border-bottom-color: var(--border-strong);
+    border-radius: 4px;
+    padding: 0.8125rem 1rem;
+    font-size: 0.9375rem;
+    color: var(--text-primary);
+    transition: border-color 0.25s var(--ease-out), background-color 0.25s var(--ease-out),
+      box-shadow 0.25s var(--ease-out);
+  }
+
+  .field::placeholder {
+    color: var(--text-muted);
+  }
+
+  .field:focus {
+    outline: none;
+    background: #fff;
+    border-color: rgb(var(--plum-rgb) / 0.45);
+    box-shadow: 0 0 0 3px rgb(var(--blush-rgb) / 0.35);
+  }
+
+  /* Chỉ mục thể loại — kiểu chú thích ấn phẩm, không phải "chip" bo tròn */
+  .tag {
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+
+  .tag + .tag::before {
+    content: '·';
+    margin-inline: 0.5rem;
+    color: var(--text-muted);
+  }
+
+  /* Khung vòm — hình dạng riêng của trang này. Bo tròn hẳn cạnh trên, để
+     vuông cạnh dưới: giống ô cửa sổ, và khác hẳn thẻ bo tròn bốn góc. */
+  .arch {
+    border-radius: 999px 999px 6px 6px;
+    overflow: hidden;
+  }
 }
 
-/* ── Professional Reader ── */
+/* ── Xuất hiện khi cuộn ────────────────────────────────────────
+   Chỉ opacity + transform (chạy trên compositor). Độ trễ theo
+   thứ tự phần tử tạo nhịp, không phải để "cho có chuyển động".  */
+
+[data-reveal] {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+}
+
+[data-reveal].is-revealed {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.8s var(--ease-out), transform 0.8s var(--ease-out);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+/* Nội dung mở đầu hiện ngay, không chờ observer — tránh màn hình trắng */
+[data-reveal-immediate] {
+  opacity: 0;
+  animation: rise 0.9s var(--ease-out) forwards;
+  animation-delay: var(--reveal-delay, 0ms);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ── Màn chào: quả trứng ──────────────────────────────────────
+   Trứng lắc nhẹ vài nhịp, nứt một đường, rồi cả màn hình tan ra
+   nhường chỗ cho trang. Toàn bộ gói gọn dưới 2,4 giây.          */
+
+.egg-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2.25rem;
+  background: radial-gradient(
+      120% 90% at 50% 38%,
+      rgb(var(--blush-wash-rgb)) 0%,
+      rgb(var(--bg-page-rgb)) 62%
+    ),
+    rgb(var(--bg-page-rgb));
+  transition: opacity 0.62s var(--ease-out), transform 0.62s var(--ease-out);
+}
+
+/* Lúc tan: mờ dần và nở nhẹ ra, như ống kính lùi lại khỏi quả trứng */
+.egg-screen[data-leaving='true'] {
+  opacity: 0;
+  transform: scale(1.06);
+  pointer-events: none;
+}
+
+.egg-stage {
+  position: relative;
+  width: clamp(104px, 26vw, 132px);
+  animation: egg-enter 0.72s var(--ease-out) both;
+}
+
+/* Quầng hồng rất nhạt sau quả trứng, thở chậm */
+.egg-stage::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: 210%;
+  height: 210%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(var(--blush-rgb) / 0.42) 0%, transparent 62%);
+  z-index: -1;
+  /* Canh giữa bằng transform, không dùng thêm thuộc tính translate: keyframes
+     bên dưới cũng ghi vào transform, hai thứ cộng dồn thì quầng lệch hẳn đi. */
+  transform: translate(-50%, -50%);
+  animation: egg-halo 3.4s ease-in-out infinite;
+}
+
+.egg-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  transform-origin: 50% 88%;
+  animation: egg-wobble 0.82s var(--ease-soft) 0.3s 2 both;
+}
+
+/* Đường nứt tự vẽ ra ở nhịp cuối, ngay trước lúc chuyển trang.
+   dasharray phải ≥ chiều dài path, nếu không nét đứt sẽ lặp lại thấy rõ. */
+.egg-crack {
+  stroke-dasharray: 80;
+  stroke-dashoffset: 80;
+  animation: egg-crack 0.46s var(--ease-out) 1.42s forwards;
+}
+
+@keyframes egg-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Lắc quanh điểm tựa ở đáy trứng — nghiêng qua lại rồi đứng yên */
+@keyframes egg-wobble {
+  0% {
+    transform: rotate(0deg);
+  }
+  22% {
+    transform: rotate(-4.5deg);
+  }
+  46% {
+    transform: rotate(3.6deg);
+  }
+  68% {
+    transform: rotate(-2.2deg);
+  }
+  86% {
+    transform: rotate(1.1deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes egg-halo {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% {
+    opacity: 0.85;
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+}
+
+@keyframes egg-crack {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.egg-caption {
+  text-align: center;
+  animation: rise 0.8s var(--ease-out) 0.5s both;
+}
+
+/* Vạch tải: một sợi chỉ mảnh chạy đầy trong đúng thời gian màn chào tồn tại */
+.egg-thread {
+  position: relative;
+  width: clamp(120px, 34vw, 168px);
+  height: 1px;
+  background: rgb(var(--plum-rgb) / 0.16);
+  overflow: hidden;
+  animation: rise 0.8s var(--ease-out) 0.6s both;
+}
+
+.egg-thread::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--blush-deep);
+  transform-origin: left center;
+  animation: egg-thread 1.75s var(--ease-soft) 0.15s forwards;
+}
+
+@keyframes egg-thread {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Trang chính hiện dần lên khi màn chào tan — hai lớp nối liền nhau thay vì
+   cắt phụt sang cảnh mới. Chuyển động "lùi ống kính" nằm ở lớp trứng đang nở
+   ra bên trên, nên ở đây chỉ cần opacity.
+
+   Cố tình KHÔNG dùng transform: phần tử này bọc cả thanh điều hướng fixed, mà
+   một ancestor có transform sẽ trở thành containing block — thanh đó lập tức
+   thôi bám theo khung nhìn trong suốt thời gian animation chạy. */
+.after-egg {
+  animation: after-egg 0.85s var(--ease-out) both;
+}
+
+@keyframes after-egg {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  [data-reveal],
+  [data-reveal-immediate] {
+    opacity: 1;
+    transform: none;
+    animation: none;
+  }
+
+  .egg-crack {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ── Trình đọc ────────────────────────────────────────────────
+   Vùng chữ giữ nguyên hành vi cũ: người dùng đã tinh chỉnh cỡ chữ,
+   giãn dòng và độ rộng — chỉ phần khung xung quanh được thiết kế lại. */
 
 .reader-root {
-  min-height: 65vh;
-  transition: background-color 0.25s ease, color 0.25s ease;
-}
-
-.reader-root--full {
-  width: 100%;
+  min-height: 100vh;
+  transition: background-color 0.3s var(--ease-out), color 0.3s var(--ease-out);
 }
 
 .reader-toolbar {
@@ -39,7 +584,7 @@ body {
 .reader-main {
   display: flex;
   justify-content: center;
-  padding: 2rem 1.25rem 4rem;
+  padding: 2.5rem 1.25rem 4rem;
 }
 
 .reader-main--full {
@@ -49,13 +594,13 @@ body {
 
 @media (min-width: 768px) {
   .reader-main {
-    padding: 2.5rem 2rem 5rem;
+    padding: 3.5rem 2rem 5rem;
   }
 }
 
 @media (min-width: 1024px) {
   .reader-main {
-    padding: 3rem 2.5rem 5.5rem;
+    padding: 4rem 2.5rem 5.5rem;
   }
 }
 
@@ -80,4 +625,10 @@ body {
 
 .reader-paragraph:last-child {
   margin-bottom: 0;
+}
+
+/* Vạch tiến độ đọc: scaleX trên compositor, không đụng layout */
+.reader-progress {
+  transform-origin: left center;
+  will-change: transform;
 }

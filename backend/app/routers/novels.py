@@ -33,7 +33,7 @@ def list_novels(search: str = None, db: Session = Depends(get_db)):
                 status=novel.status,
                 created_at=novel.created_at,
                 updated_at=novel.updated_at,
-                chapter_count=len(novel.chapters),
+                chapter_count=crud.count_chapters(db, novel.id),
             )
         )
     return result
@@ -54,7 +54,7 @@ def read_novel(novel_id: int, db: Session = Depends(get_db)):
         status=novel.status,
         created_at=novel.created_at,
         updated_at=novel.updated_at,
-        chapter_count=len(novel.chapters),
+        chapter_count=crud.count_chapters(db, novel.id),
     )
 
 @router.post("/", response_model=schemas.NovelRead)
@@ -69,7 +69,7 @@ def create_novel(metadata: schemas.NovelCreate, db: Session = Depends(get_db)):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Lỗi: {str(e)[:200]}")
 
-@router.get("/{novel_id}/chapters", response_model=List[schemas.ChapterRead])
+@router.get("/{novel_id}/chapters", response_model=List[schemas.ChapterListItem])
 def get_novel_chapters(novel_id: int, db: Session = Depends(get_db)):
     novel = crud.get_novel(db, novel_id)
     if not novel:
